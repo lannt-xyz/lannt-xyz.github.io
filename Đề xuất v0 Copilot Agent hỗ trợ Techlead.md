@@ -4,16 +4,16 @@ Nov 25, 2026 · @Thành Lân Nguyễn
 
 ## Mục tiêu và phạm vi v0
 
-Trong 3 tuần, dựng một agent tên **TechLead Assistant** trên Teams làm 3 việc: nhận yêu cầu mới (intake), trả lời trạng thái công việc, và giúp tìm tài liệu. Tài liệu vẫn nằm ở local trong giai đoạn này.
+Trong 3 tuần, dựng một agent tên **TechLead Assistant** bằng Agent Builder trong M365 Copilot, dùng trên Teams, làm 3 việc: nhận yêu cầu mới (intake), trả lời trạng thái công việc, và giúp tìm tài liệu. Tài liệu vẫn nằm ở local trong giai đoạn này.
 
 Nguyên tắc thiết kế:
 
-- **Agent là cửa vào, không phải nơi lưu dữ liệu.** Yêu cầu và trạng thái nằm trong SharePoint List. Đây là dữ liệu dạng bảng, không phải file, và agent cần một chỗ trên cloud để ghi.
+- **Agent là cửa vào, không phải nơi lưu dữ liệu.** Yêu cầu và trạng thái nằm trong SharePoint List. Agent Builder chỉ đọc được list, không ghi được; việc ghi do form và Power Automate đảm nhận.
 - **Tài liệu local-first.** File thật nằm ở thư mục local hoặc ổ share nội bộ. Agent biết tài liệu qua một danh mục (Document Index), và chỉ đọc được nội dung của một số tài liệu chọn lọc được upload vào agent.
 - **Techlead quyết định.** Agent thu thập thông tin và đề xuất; chỉ techlead đổi ưu tiên, giao việc, đóng yêu cầu.
 - **Nhỏ trước, mở rộng sau.** Chạy thử với 3–5 người trước khi mở cho cả team.
 
-Ngoài phạm vi v0: đồng bộ với Jira/Azure DevOps, dashboard báo cáo, đọc toàn bộ tài liệu tự động.
+Ngoài phạm vi v0: agent tự tạo yêu cầu (cần chuyển sang Copilot Studio), đồng bộ với Jira/Azure DevOps, dashboard báo cáo, đọc toàn bộ tài liệu tự động.
 
 ## Kiến trúc tổng quan
 
@@ -74,7 +74,7 @@ Phân quyền: cả team được xem; chỉ techlead (và flow) được sửa 
 
 ## Quản lý tài liệu local-first
 
-Agent không đọc được file local, nên v0 chia làm hai lớp. **Document Index** giúp agent biết mọi tài liệu nằm ở đâu và ai là owner. **Knowledge upload** giúp agent đọc được nội dung của 10–20 tài liệu quan trọng nhất.
+Agent không đọc được file local, nên v0 chia làm hai lớp. **Document Index** giúp agent biết mọi tài liệu nằm ở đâu và ai là owner. **Knowledge upload** giúp agent đọc được nội dung của tối đa 20 tài liệu quan trọng nhất (giới hạn của Agent Builder).
 
 ### Cấu trúc thư mục
 
@@ -118,7 +118,7 @@ Ví dụ: `ADR_Payment_RetryPolicy_v1.0_20261120.md`, `RUNBOOK_Order_DBFailover_
 
 1. Lưu file đúng thư mục, đúng quy tắc tên.
 2. Thêm hoặc cập nhật dòng trong Document Index, nhớ viết cột Tóm tắt.
-3. Nếu tài liệu đã upload cho agent: upload lại bản mới và xóa bản cũ trong Copilot Studio.
+3. Nếu tài liệu đã upload cho agent: upload lại bản mới và xóa bản cũ trong tab Configure của Agent Builder.
 
 Chỉ nên upload tài liệu ít thay đổi và hay được hỏi: coding standard, onboarding, tổng quan kiến trúc, runbook chính. Ưu tiên file dạng chữ (.md, .docx, .pdf có text) hơn file ảnh hoặc PDF scan.
 
@@ -181,7 +181,7 @@ Giới hạn lớn nhất của v0 là agent chỉ đọc được nội dung c�
 | Document Index không được cập nhật | Agent không tìm thấy tài liệu mới | Giao owner cho từng thư mục; nhắc trong digest hàng tuần |
 | Đường dẫn `C:\` người khác không mở được | Tra cứu xong vẫn phải nhắn hỏi | Dùng ổ share nội bộ nếu có |
 | Agent trả lời sai hoặc bịa | Quyết định dựa trên thông tin sai | Instructions bắt ghi nguồn; không tìm thấy thì nói rõ |
-| Chi phí Copilot Studio (credits) | Vượt ngân sách khi mở rộng | Theo dõi usage trong tuần thử; hỏi IT về license trước |
+| Người dùng thiếu license M365 Copilot | Agent không đọc được SharePoint và file upload với người đó | Kiểm tra license nhóm thử trước; hỏi IT về usage billing nếu chưa đủ license |
 | Người dùng vẫn nhắn riêng techlead | Intake không tập trung | Techlead trả lời tin nhắn riêng bằng cách chuyển sang agent |
 
 Câu hỏi cần chốt trước tuần 1:
