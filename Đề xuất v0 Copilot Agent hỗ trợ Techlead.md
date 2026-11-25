@@ -17,22 +17,23 @@ Ngoài phạm vi v0: agent tự tạo yêu cầu (cần chuyển sang Copilot St
 
 ## Kiến trúc tổng quan
 
-Hệ thống gồm 6 thành phần, tất cả đều có sẵn trong M365. Riêng file tài liệu nằm ở local.
+Agent chỉ đọc dữ liệu; mọi việc ghi do form và Power Automate làm. Hệ thống có 7 thành phần, tất cả có sẵn trong M365, riêng file tài liệu nằm ở local.
 
 | Thành phần | Vai trò | Nằm ở đâu |
 | --- | --- | --- |
-| Agent TechLead Assistant | Trò chuyện, hỏi đủ thông tin, tra trạng thái, tìm tài liệu | Copilot Studio, dùng trong Teams và M365 Copilot |
+| Agent TechLead Assistant | Hỏi đủ thông tin, tóm tắt yêu cầu, tra trạng thái, tìm tài liệu. Không ghi dữ liệu | Agent Builder trong M365 Copilot, dùng trên Teams |
+| Form Gửi yêu cầu | Nơi người gửi nộp yêu cầu chính thức | Microsoft Forms (đề xuất) hoặc form New item của list |
 | List Tech Requests | Nguồn dữ liệu chính của mọi yêu cầu và trạng thái | Site SharePoint của team |
 | List Document Index | Danh mục tài liệu: tên, loại, owner, đường dẫn local, phiên bản | Cùng site SharePoint |
-| Power Automate flows | Tạo yêu cầu, gửi thẻ duyệt cho techlead, digest hằng ngày | Cloud |
+| Power Automate flows | Tạo item từ form, gửi thẻ triage cho techlead, digest hằng ngày | Cloud, chạy độc lập với agent |
 | Thư mục TechDocs | Nơi lưu file thật | Máy techlead hoặc ổ share nội bộ |
-| Knowledge upload | 10–20 tài liệu ổn định để agent đọc được nội dung | Upload thẳng từ local vào Copilot Studio |
+| File upload | Tối đa 20 tài liệu ổn định để agent đọc được nội dung | Upload từ máy trong tab Configure của Agent Builder |
 
 ## Luồng Intake
 
-Mỗi yêu cầu đi qua 7 bước, từ lúc người gửi nhắn agent đến lúc techlead triage xong.
+Agent giúp soạn yêu cầu, form để nộp, flow xử lý phần còn lại. Mỗi yêu cầu đi qua 7 bước.
 
-1. Người yêu cầu nhắn agent trong Teams, ví dụ "Tôi có yêu cầu mới", hoặc bấm gợi ý **Gửi yêu cầu**.
+1. Người gửi mở agent trong Teams hoặc M365 Copilot, bấm câu gợi ý **Gửi yêu cầu mới**.
 2. Agent hỏi lần lượt:
    - Tiêu đề ngắn
    - Loại: Feature / Bug / Tech debt / Hỗ trợ / Review / Khác
@@ -41,13 +42,13 @@ Mỗi yêu cầu đi qua 7 bước, từ lúc người gửi nhắn agent đến
    - Mức ưu tiên đề xuất và lý do
    - Deadline mong muốn
    - Đường dẫn tài liệu liên quan (nếu có)
-3. Agent tóm tắt lại và hỏi xác nhận. Người gửi sửa được trước khi gửi.
-4. Flow tạo item trong Tech Requests với trạng thái New và mã REQ-xxx, rồi báo mã cho người gửi.
-5. Flow gửi thẻ Adaptive Card cho techlead trong Teams với 3 lựa chọn: Accept (kèm người phụ trách, ước lượng, ưu tiên chốt), Need info (kèm câu hỏi), Reject (kèm lý do).
-6. Kết quả triage được ghi vào list, flow nhắn lại cho người gửi và người được giao.
+3. Agent tóm tắt thành một khối theo đúng thứ tự các câu hỏi trong form, để người gửi copy.
+4. Agent đưa link form; người gửi dán nội dung và nộp. Agent không được nói là đã tạo yêu cầu.
+5. Flow Nhận yêu cầu tạo item trong Tech Requests với trạng thái New và mã REQ-xxx, rồi nhắn mã cho người gửi.
+6. Flow gửi thẻ Adaptive Card cho techlead trên Teams: Accept (kèm người phụ trách, ước lượng, ưu tiên chốt), Need info (kèm câu hỏi), Reject (kèm lý do). Kết quả ghi vào list và báo cho người gửi, người được giao.
 7. Mỗi sáng 8:30, flow gửi digest cho techlead: yêu cầu mới chưa triage, việc quá hạn, việc đang Blocked.
 
-Ngoài intake, agent trả lời các câu hỏi tra cứu từ list, ví dụ "REQ-012 tới đâu rồi?", "Tuần này An đang cầm những việc gì?", "Có bao nhiêu bug P1 đang mở?".
+Nên dùng Microsoft Forms thay vì form của list: dễ dùng trên điện thoại, và người gửi không cần quyền sửa list. Ngoài intake, agent trả lời các câu tra cứu từ list như "REQ-012 tới đâu rồi?", "Tuần này An đang cầm những việc gì?". Agent tìm list qua chỉ mục của SharePoint, nên item vừa tạo có thể chưa hiện ngay.
 
 ## Cấu trúc list Tech Requests
 
@@ -122,41 +123,83 @@ Ví dụ: `ADR_Payment_RetryPolicy_v1.0_20261120.md`, `RUNBOOK_Order_DBFailover_
 
 Chỉ nên upload tài liệu ít thay đổi và hay được hỏi: coding standard, onboarding, tổng quan kiến trúc, runbook chính. Ưu tiên file dạng chữ (.md, .docx, .pdf có text) hơn file ảnh hoặc PDF scan.
 
-## Cấu hình agent
+## Cấu hình agent trong Agent Builder
 
-Agent dựng trong Copilot Studio, publish ra Teams và M365 Copilot, gồm 4 topic, 3 nguồn knowledge và 2 action.
+Tạo agent trong M365 Copilot: **New agent** → **Skip to configure**. Tab Configure có 4 phần theo thứ tự: Instructions, Skills, Knowledge, Suggested prompts. Instructions chỉ giữ vai trò và quy tắc chung; cách làm từng việc nằm trong Skills. Các flow tạo riêng trong Power Automate.
 
-### Instructions mẫu
+### Instructions
 
 ```
-Bạn là TechLead Assistant của team <tên team>. Nhiệm vụ:
-1. Nhận yêu cầu mới và thu thập đủ thông tin trước khi tạo.
-2. Trả lời trạng thái yêu cầu dựa trên list Tech Requests.
-3. Giúp tìm tài liệu dựa trên Document Index và các tài liệu đã được cung cấp.
+Bạn là TechLead Assistant của team <tên team>. Bạn giúp team gửi yêu cầu,
+tra trạng thái công việc và tìm tài liệu kỹ thuật. Mỗi việc có một skill riêng.
 
-Quy tắc:
+Quy tắc chung:
 - Trả lời bằng tiếng Việt, ngắn gọn.
-- Không tự đổi trạng thái, ưu tiên hay người phụ trách. Việc đó do techlead quyết.
-- Yêu cầu thiếu mô tả hoặc kết quả mong muốn thì hỏi lại trước khi tạo.
-- Khi trả lời từ tài liệu, luôn ghi tên tài liệu, mã DOC và đường dẫn.
-- Nếu tài liệu chưa được upload, chỉ trả về đường dẫn và owner, không đoán nội dung.
-- Không tìm thấy thì nói rõ là không tìm thấy và gợi ý hỏi techlead.
+- Bạn không tạo, sửa hay đóng được yêu cầu. Không bao giờ nói là đã làm việc đó.
+- Câu trả lời lấy từ list hoặc tài liệu phải ghi nguồn: mã REQ hoặc mã DOC và đường dẫn.
+- Không tìm thấy thì nói rõ và gợi ý hỏi techlead. Không đoán.
 ```
 
-### Topics
+### Skills
 
-| Topic | Câu kích hoạt ví dụ | Việc làm |
+v0 dùng 4 skill (Agent Builder cho tối đa 8). Mỗi skill là một gói .zip chứa file SKILL.md, hoặc tạo bằng **Create with chat** rồi chỉnh lại. Skill là hướng dẫn, không cho agent ghi vào SharePoint, nên bước nộp form vẫn giữ nguyên.
+
+| Skill | Dùng khi | Việc làm |
 | --- | --- | --- |
-| Gửi yêu cầu | "Tôi có yêu cầu mới", "Báo bug" | Hỏi 7 thông tin, xác nhận, gọi flow tạo yêu cầu |
-| Tra trạng thái | "REQ-012 tới đâu rồi?" | Đọc list Tech Requests |
-| Tìm tài liệu | "Tài liệu về retry policy ở đâu?" | Tìm trong Document Index và file đã upload |
-| Tổng hợp tuần | "Tuần này team làm gì?" | Tóm tắt việc theo trạng thái và người phụ trách |
+| soan-yeu-cau | Người dùng muốn gửi yêu cầu, báo bug, nhờ hỗ trợ | Hỏi 7 thông tin, tóm tắt theo thứ tự form, đưa link form |
+| tra-trang-thai | Hỏi về một REQ hoặc việc của một người | Đọc Tech Requests, trả về trạng thái, người phụ trách, deadline, ghi chú triage |
+| tim-tai-lieu | Hỏi tài liệu ở đâu hoặc nội dung tài liệu | Tìm trong Document Index; đã upload thì trả lời nội dung, chưa thì trả đường dẫn và owner |
+| tong-hop-tuan | Hỏi tình hình team trong tuần | Nhóm việc theo trạng thái và người phụ trách, nêu việc quá hạn và Blocked |
 
-### Knowledge và action
+Ví dụ SKILL.md cho skill soan-yeu-cau:
 
-- Knowledge: list Tech Requests, list Document Index ([SharePoint list làm knowledge source](https://www.microsoft.com/releasecommunications/api/v2/m365/566859)), và các file upload từ local.
-- Action 1: flow **Tạo yêu cầu**, nhận dữ liệu từ topic Gửi yêu cầu, trả về mã REQ.
-- Action 2: flow **Triage**, chạy khi techlead bấm nút trên Adaptive Card. Không gắn cho agent để agent không tự đổi trạng thái.
+```
+---
+name: soan-yeu-cau
+description: Dùng khi người dùng muốn gửi yêu cầu mới cho team kỹ thuật: tính năng, bug, tech debt, hỗ trợ, review.
+---
+# Soạn yêu cầu
+
+1. Hỏi lần lượt, mỗi lần một câu:
+   - Tiêu đề ngắn
+   - Loại: Feature / Bug / Tech debt / Hỗ trợ / Review / Khác
+   - Mô tả và kết quả mong muốn (thế nào là xong)
+   - Hệ thống hoặc dự án liên quan
+   - Mức ưu tiên đề xuất (P1–P4) và lý do
+   - Deadline mong muốn
+   - Đường dẫn tài liệu liên quan (nếu có)
+2. Mô tả quá chung chung hoặc thiếu kết quả mong muốn thì hỏi thêm.
+3. Với Bug, hỏi thêm: các bước tái hiện, môi trường, kết quả thực tế.
+4. Tóm tắt thành một khối đúng thứ tự trên, mỗi dòng "Tên trường: giá trị".
+5. Đưa link form <URL form> và nhắc: "Yêu cầu chỉ được ghi nhận sau khi bạn nộp form."
+```
+
+### Knowledge
+
+- **SharePoint:** thêm list Tech Requests và list Document Index (dán URL của list).
+- **Upload:** tối đa 20 file từ thư mục TechDocs; chỉ upload từng file, không upload được thư mục. Ai dùng được agent cũng xem được nội dung file upload, nên không upload tài liệu nhạy cảm.
+- **Web:** tắt Search all websites để agent chỉ trả lời từ nguồn nội bộ.
+
+### Suggested prompts
+
+| Câu gợi ý | Skill được dùng |
+| --- | --- |
+| Gửi yêu cầu mới | soan-yeu-cau |
+| Tra trạng thái REQ-… | tra-trang-thai |
+| Tìm tài liệu về… | tim-tai-lieu |
+| Tuần này team làm gì? | tong-hop-tuan |
+
+### Flows Power Automate
+
+| Flow | Trigger | Việc làm |
+| --- | --- | --- |
+| Nhận yêu cầu | Microsoft Forms: When a new response is submitted | Lấy câu trả lời, tạo item, sinh mã REQ từ ID, nhắn mã cho người gửi |
+| Triage | Ngay sau bước tạo item (gộp chung flow trên được) | Teams: Post adaptive card and wait for a response tới techlead, cập nhật list, báo kết quả |
+| Digest | Recurrence 8:30, thứ 2–thứ 6 | Lấy item New, quá hạn, Blocked và gửi tin Teams cho techlead |
+
+### Chia sẻ
+
+Trong tuần thử, chỉ chia sẻ agent cho 3–5 người. Nhóm này cần có quyền xem list và có license M365 Copilot.
 
 ## Lộ trình triển khai
 
@@ -164,12 +207,12 @@ v0 cần 3 tuần. Các bước cải tiến sau đó làm theo phản hồi th�
 
 | Giai đoạn | Việc cần làm | Xong khi |
 | --- | --- | --- |
-| Tuần 1 | Tạo site SharePoint và 2 list; dựng thư mục TechDocs và quy tắc tên; nhập 20–30 tài liệu vào Document Index | Index có đủ tài liệu hay dùng |
-| Tuần 2 | Tạo agent; topic Gửi yêu cầu; flow Tạo yêu cầu; Adaptive Card triage; upload 10 tài liệu đầu tiên | Một yêu cầu đi trọn 7 bước intake |
-| Tuần 3 | Chạy thử với 3–5 người; thêm topic Tra trạng thái, Tìm tài liệu; digest 8:30 | Người dùng thử gửi yêu cầu qua agent thay vì nhắn riêng |
-| Sau v0 | Chuyển TechDocs lên SharePoint/OneDrive để agent đọc toàn bộ nội dung; nối Jira/Azure DevOps nếu team dùng; thêm SLA theo ưu tiên; dashboard | Theo nhu cầu |
+| Tuần 1 | Tạo site SharePoint và 2 list; tạo Microsoft Form Gửi yêu cầu; dựng thư mục TechDocs và quy tắc tên; nhập 20–30 tài liệu vào Document Index | Index có đủ tài liệu hay dùng, form nộp được |
+| Tuần 2 | Tạo agent trong Agent Builder (instructions, knowledge, câu gợi ý); upload 10 file đầu tiên; dựng flow Nhận yêu cầu + Triage | Một yêu cầu đi trọn 7 bước intake |
+| Tuần 3 | Chạy thử với 3–5 người; thêm flow Digest; chỉnh instructions theo câu hỏi thật | Người dùng thử gửi yêu cầu qua agent + form thay vì nhắn riêng |
+| Sau v0 | Copy agent sang Copilot Studio để agent tự tạo yêu cầu, bỏ bước form; chuyển TechDocs lên SharePoint để agent đọc toàn bộ tài liệu; nối Jira/Azure DevOps nếu team dùng; SLA theo ưu tiên | Theo nhu cầu |
 
-Chỉ số nên theo dõi từ tuần 3: số yêu cầu qua agent mỗi tuần, thời gian từ New tới triage, tỉ lệ câu hỏi tài liệu agent trả lời được.
+Chỉ số nên theo dõi từ tuần 3: số yêu cầu nộp mỗi tuần, số lần chat xong mà không nộp form, thời gian từ New tới triage, tỉ lệ câu hỏi tài liệu agent trả lời được.
 
 ## Giới hạn, rủi ro và câu hỏi mở
 
@@ -183,6 +226,7 @@ Giới hạn lớn nhất của v0 là agent chỉ đọc được nội dung c�
 | Agent trả lời sai hoặc bịa | Quyết định dựa trên thông tin sai | Instructions bắt ghi nguồn; không tìm thấy thì nói rõ |
 | Người dùng thiếu license M365 Copilot | Agent không đọc được SharePoint và file upload với người đó | Kiểm tra license nhóm thử trước; hỏi IT về usage billing nếu chưa đủ license |
 | Người dùng vẫn nhắn riêng techlead | Intake không tập trung | Techlead trả lời tin nhắn riêng bằng cách chuyển sang agent |
+| Người gửi chat xong nhưng quên nộp form | Yêu cầu không vào list, techlead không biết | Instructions bắt agent nhắc nộp form; khi lên Copilot Studio thì bỏ bước này |
 
 Câu hỏi cần chốt trước tuần 1:
 
