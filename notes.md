@@ -1,1 +1,1 @@
-docker exec nginx-proxy sh -c "curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -m 10 -H 'Host: local.tempstaff.co.jp' -H 'X-Real-IP: 192.168.65.1' -H 'X-Forwarded-For: 192.168.65.1' -H 'X-Forwarded-Proto: http' http://10.177.152.30:3000/stmy/mypage"
+test
