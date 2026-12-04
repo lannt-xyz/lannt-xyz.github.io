@@ -1,3 +1,4 @@
+```text
 function Get-SelfTestText {
     $hex = { param($b) (($b | ForEach-Object { $_.ToString('x2') }) -join '') }
     $rfcKey = ConvertFrom-Base32 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
@@ -16,3 +17,8 @@ function Get-SelfTestText {
             "   Gio UTC: $([DateTimeOffset]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss'))`n`n" +
             "3) Secret dang dung: $(($State.key).Length) byte, 4 byte dau: $(& $hex ($State.key[0..3]))")
 }
+```
+
+```
+$null = $menu.Items.Add('Kiem tra thuat toan', $null, { [void][System.Windows.Forms.MessageBox]::Show((Get-SelfTestText), 'Kiem tra OTP Widget') })
+```
